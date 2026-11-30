@@ -26,8 +26,8 @@ from flask import current_app
 from app.core.clock import Clock, utc_now
 from app.core.errors import AppError, ConflictError, NotFoundError, ValidationError
 from app.extensions import get_job_queue, get_segmenter
-from app.ml.dicom_converter import DicomConversionError, NiftiScan, convert_dicom_series
-from app.ml.errors import InvalidScanError
+from app.ml.dicom_converter import NiftiScan, convert_dicom_series
+from app.ml.errors import DicomConversionError, InvalidScanError
 from app.repositories.patient_repository import PatientRepository
 from app.schemas.patient import PatientCreate
 from app.storage.file_storage import MASK, SCAN, FirestoreFileStorage, StoredFile

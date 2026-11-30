@@ -3,12 +3,8 @@ import io
 from flask import Blueprint, jsonify, request, send_file
 
 from app.core.security import current_doctor_id, require_authentication
-from app.schemas.patient import (
-    PatientCreate,
-    PatientDetail,
-    PatientSummary,
-    validate_input,
-)
+from app.schemas.common import validate_input
+from app.schemas.patient import PatientCreate, PatientDetail, PatientSummary
 from app.services.patient_service import patient_service
 from app.storage.file_storage import MASK, SCAN
 

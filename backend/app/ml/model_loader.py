@@ -95,16 +95,11 @@ def _build_network(config: dict, num_classes: int) -> torch.nn.Module:
 
 def _load_checkpoint(checkpoint_path: Path, device: torch.device) -> tuple[dict, tuple]:
     """Return (network weights, axes along which test-time mirroring is allowed)."""
-    # weights_only=False is required for nnU-Net checkpoints; the file is our own.
+    # weights_only=False is required for nnU-Net checkpoints;
     # mmap=True reads tensors from disk on demand, so the training-only parts of the
-    # checkpoint (optimizer state, ~half the file) are never loaded into memory.
+    # checkpoint (optimizer state, ~half the file) are never loaded into memory
     checkpoint = torch.load(
         checkpoint_path, map_location=device, weights_only=False, mmap=True
     )
-    if not isinstance(checkpoint, dict):
-        return checkpoint, ()
     mirroring_axes = tuple(checkpoint.get("inference_allowed_mirroring_axes") or ())
-    for key in ("network_weights", "state_dict"):
-        if key in checkpoint:
-            return checkpoint[key], mirroring_axes
-    return checkpoint, mirroring_axes
+    return checkpoint["network_weights"], mirroring_axes

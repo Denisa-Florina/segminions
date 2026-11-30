@@ -19,19 +19,11 @@ def simulate_metrics() -> dict:
 
 
 def simulate_segmentation(nifti_stream: BytesIO) -> tuple[dict, BytesIO]:
-    """Return placeholder metrics and a box-shaped mask in the centre of the volume."""
+    """Return placeholder metrics and an empty mask with the same shape as the scan."""
     logger.warning("Using SIMULATED segmentation, not the AI model")
     try:
         image = read_nifti(nifti_stream)
-        shape = image.shape
-        mask = np.zeros(shape, dtype=np.int16)
-        center = np.array(shape) // 2
-        half_size = np.maximum(np.array(shape) // 5, 5)
-        box = tuple(
-            slice(max(0, c - h), min(dim, c + h))
-            for c, h, dim in zip(center, half_size, shape, strict=True)
-        )
-        mask[box] = 1
+        mask = np.zeros(image.shape, dtype=np.int16)
         return simulate_metrics(), write_nifti(mask, image.affine)
     except Exception:
         logger.exception("Simulation failed, returning an empty mask")

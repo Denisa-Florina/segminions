@@ -3,10 +3,8 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 MAX_NAME_LENGTH = 100
-MAX_EMAIL_LENGTH = 254  # the longest address SMTP allows
+MAX_EMAIL_LENGTH = 254  
 MIN_PASSWORD_LENGTH = 8
-# bcrypt only uses the first 72 bytes of a password: anything longer would be silently
-# cut, so two different long passwords could both log in.
 MAX_PASSWORD_BYTES = 72
 
 
@@ -15,7 +13,6 @@ class DoctorRegister(BaseModel):
 
     name: str = Field(min_length=1, max_length=MAX_NAME_LENGTH)
     email: str = Field(max_length=MAX_EMAIL_LENGTH)
-    # Not stripped (unlike the other fields): spaces in a password are kept as typed.
     password: str = Field(min_length=MIN_PASSWORD_LENGTH)
     specialization: str | None = Field(default=None, max_length=MAX_NAME_LENGTH)
     hospital: str | None = Field(default=None, max_length=MAX_NAME_LENGTH)
@@ -28,12 +25,9 @@ class DoctorRegister(BaseModel):
     @field_validator("email")
     @classmethod
     def email_looks_valid(cls, email: str) -> str:
-        # A light check (one "@", a dot in the domain, no spaces); full validation
-        # would need the email-validator package.
         local, _, domain = email.partition("@")
         if not local or "." not in domain.strip(".") or " " in email or "@" in domain:
             raise ValueError("not a valid email address")
-        # Stored lower-case, as login compares emails case-insensitively.
         return email.lower()
 
     @field_validator("password", mode="before")

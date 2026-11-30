@@ -2,8 +2,8 @@ from flask import Blueprint, jsonify, request
 
 from app.core.errors import ValidationError
 from app.core.security import create_access_token, current_doctor_id, require_authentication
+from app.schemas.common import validate_input
 from app.schemas.doctor import DoctorOut, DoctorRegister
-from app.schemas.patient import validate_input
 from app.services.auth_service import auth_service
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
@@ -11,7 +11,9 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
 @auth_bp.post("/login")
 def login():
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = {}
     email, password = data.get("email"), data.get("password")
     if not email or not password:
         raise ValidationError("Email and password are required")
