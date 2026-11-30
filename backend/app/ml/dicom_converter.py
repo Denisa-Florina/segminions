@@ -1,10 +1,3 @@
-"""Convert a series of uploaded DICOM slices into a single NIfTI volume in Hounsfield units.
-
-The volume follows the NIfTI voxel convention: axis 0 = columns (x), axis 1 = rows (y),
-axis 2 = slices (z). This is the same layout as any `.nii.gz` file, so scans converted
-here and scans saved by other tools are handled identically downstream.
-"""
-
 import logging
 from dataclasses import dataclass
 from io import BytesIO
@@ -57,7 +50,9 @@ def _read_slices(files) -> tuple[list, list[str]]:
             continue
         file.seek(0) # move back to the start of the file
         slices.append(pydicom.dcmread(BytesIO(file.read()))) 
-        # file.read() -> read all its byts. BytesIo -> wraps them as an in-memory file. pydicom.dcmread(...) -> reads a DICOM file and turns it into a Python object 
+        # file.read() -> read all its byts.
+        # BytesIo -> wraps them as an in-memory file.
+        # pydicom.dcmread(...) -> reads a DICOM file and turns it into a Python object
         filenames.append(filename)
 
     if skipped:
@@ -67,13 +62,15 @@ def _read_slices(files) -> tuple[list, list[str]]:
 
     if len(slices) > 1:
         try:
-            slices.sort(key=lambda s: float(s.ImagePositionPatient[2])) # sort after z ([x, y, z]), where x: left-right, y:front-back, z:feet-head
+            # sort after z ([x, y, z]), where x: left-right, y:front-back, z:feet-head
+            slices.sort(key=lambda s: float(s.ImagePositionPatient[2]))
         except (AttributeError, IndexError):
             logger.warning("Could not sort slices by ImagePositionPatient")
     return slices, filenames
 
 
-# DICOM files don't store the real pixel values directly. Each device stores them in its own way, and the file header says how to convert them back
+# DICOM files don't store the real pixel values directly. Each device stores them in its own way,
+# and the file header says how to convert them back
 # Hounsfield units (HU) are the standard scale CT scanners use to measure how dense a tissue is
 def _to_hounsfield(dicom_slice) -> np.ndarray:
     """Stored pixel values -> HU using RescaleSlope / RescaleIntercept (modality LUT)."""
@@ -82,8 +79,10 @@ def _to_hounsfield(dicom_slice) -> np.ndarray:
 
 def _stack_slices(slices) -> np.ndarray:
     """Return a (columns, rows, slices) volume in HU."""
-    # pixel_array is (rows, columns); transpose to NIfTI's (x, y). pixel_array how we arrange the pixels
-    planes = [_to_hounsfield(s).T for s in slices] # T = swaps rows and columns. DICOM (y, x) and NIfTI is (x, y, z)
+    # pixel_array is (rows, columns); transpose to NIfTI's (x, y).
+    # pixel_array how we arrange the pixels
+    # T = swaps rows and columns. DICOM (y, x) and NIfTI is (x, y, z)
+    planes = [_to_hounsfield(s).T for s in slices]
     if any(plane.ndim != 2 for plane in planes):
         raise DicomConversionError("Multi-frame DICOM files are not supported.")
     return np.stack(planes, axis=-1) # for stacking, the last dimension z goes at the end (x, y, z)
@@ -94,15 +93,18 @@ def _slice_spacing(slices) -> float:
     if len(slices) > 1:
         try:
             positions = [float(s.ImagePositionPatient[2]) for s in slices]
-            spacing = float(np.median(np.abs(np.diff(positions)))) # diff gives the diffecences between neighbours
+            # diff gives the diffecences between neighbours
+            spacing = float(np.median(np.abs(np.diff(positions))))
             if spacing > 0:
                 return spacing
         except (AttributeError, IndexError):
             pass
-    return float(getattr(slices[0], "SliceThickness", 1.0) or 1.0) # fallback with a single slice or no positions, it uses SliceThickness
+    # fallback with a single slice or no positions, it uses SliceThickness
+    return float(getattr(slices[0], "SliceThickness", 1.0) or 1.0)
 
 
 def _build_affine(slices) -> np.ndarray:
     # PixelSpacing is [row spacing (y), column spacing (x)].
     row_spacing, column_spacing = (float(v) for v in slices[0].PixelSpacing)
-    return np.diag([column_spacing, row_spacing, _slice_spacing(slices), 1.0]) # because the diagonal is the place where each value multiplies only its own axis
+    # because the diagonal is the place where each value multiplies only its own axis
+    return np.diag([column_spacing, row_spacing, _slice_spacing(slices), 1.0])

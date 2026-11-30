@@ -82,8 +82,10 @@ class Segmenter:
 
     def _plan(self, nifti_stream: BytesIO) -> _ScanPlan:
         image = read_nifti(nifti_stream)
-        volume = self._as_3d(image.get_fdata(dtype=np.float32)) # the image data as a numpy array of decimal numbers
-        zooms = tuple(float(z) for z in image.header.get_zooms()[:3]) # returns the voxel sizes stored in the header, at most the first 3
+        # the image data as a numpy array of decimal numbers
+        volume = self._as_3d(image.get_fdata(dtype=np.float32))
+        # returns the voxel sizes stored in the header, at most the first 3
+        zooms = tuple(float(z) for z in image.header.get_zooms()[:3])
         zooms += (1.0,) * (3 - len(zooms)) # a single slice, we put (1.0) to be 3d
 
         # One 2D slice in nnU-Net order: (rows = y, columns = x).
@@ -105,7 +107,8 @@ class Segmenter:
         normalized = normalize_ct(volume, model.intensity_properties)
         probability = np.empty(volume.shape, dtype=np.float32)
         for k in range(volume.shape[2]):
-            slice_yx = resize_2d(normalized[:, :, k].T, work_shape, order=3) # resize the slice number k, resize it to the training resolution
+            # resize the slice number k, resize it to the training resolution
+            slice_yx = resize_2d(normalized[:, :, k].T, work_shape, order=3)
             logits = predict_sliding_window(
                 slice_yx, model.patch_size, self._predict_patches, self._batch_size
             )
@@ -131,7 +134,8 @@ class Segmenter:
         return [c for r in range(len(axes) + 1) for c in itertools.combinations(axes, r)]
 
     def _check_size(self, work_shape, num_slices: int) -> None:
-        passes = (count_patches(work_shape, self._model.patch_size) # how many patches to cover a slice
+        # count_patches: how many patches to cover a slice
+        passes = (count_patches(work_shape, self._model.patch_size)
                   * num_slices * len(self._mirror_variants()))
         if passes > self._max_patches:
             raise InvalidScanError(
@@ -146,7 +150,9 @@ class Segmenter:
         model = self._model
         # np.ascontiguousarray: makes the array contiguous in memory, which PyTorch needs
         # torch.from_numpy: numpy array -> PyTorch tensor
-        # .unsqueeze(1): adds a channel dimension: (N, H, W) → (N, 1, H, W). The network expects (batch, channels, height, width), and a CT has only 1 channel (grayscale)
+        # .unsqueeze(1): adds a channel dimension: (N, H, W) → (N, 1, H, W).
+        # The network expects (batch, channels, height, width), and a CT has only
+        # 1 channel (grayscale)
         # .to(model.device): moves the tensor to the CPU or GPU, wherever the model lives
         inputs = torch.from_numpy(np.ascontiguousarray(patches)).unsqueeze(1).to(model.device)
         variants = self._mirror_variants()
@@ -157,7 +163,8 @@ class Segmenter:
                 flipped = torch.flip(inputs, dims) if dims else inputs
                 output = model.network(flipped) # run the model
                 output = torch.flip(output, dims) if dims else output # flip the result back
-                logits = output if logits is None else logits + output # adds up the results from all the variants
+                # adds up the results from all the variants
+                logits = output if logits is None else logits + output
         return (logits / len(variants)).cpu().numpy() # average because of mirroring, back on cpu
 
 
@@ -165,5 +172,6 @@ def _foreground_probability(logits: np.ndarray) -> np.ndarray:
     """(classes, H, W) logits -> probability that a pixel is not background."""
      # logits[0] = background and logits[1] = structure
      # softmax to transform scores in probabilities
-    shifted = np.exp(logits - logits.max(axis=0, keepdims=True)) # axis = 0 -> classes, 1 rows, 2 columns 
+    # axis = 0 -> classes, 1 rows, 2 columns
+    shifted = np.exp(logits - logits.max(axis=0, keepdims=True))
     return 1.0 - shifted[0] / shifted.sum(axis=0)
