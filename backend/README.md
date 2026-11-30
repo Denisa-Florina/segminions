@@ -19,7 +19,6 @@ backend/
 │   ├── storage/           # scan / mask file storage
 │   └── ml/                # DICOM conversion, preprocessing, model, inference (no Flask)
 ├── ml_weights/nnunet/     # trained model: checkpoint, plans.json, dataset.json
-├── tests/
 └── wsgi.py                # entry point
 ```
 
@@ -38,15 +37,11 @@ cp .env.example .env              # then fill in SECRET_KEY and the Firebase cre
 python wsgi.py                    # http://127.0.0.1:5001/api/health
 ```
 
-## Tests and linting
+## Linting
 
 ```bash
-pytest
 ruff check .
 ```
-
-The tests use `TestingConfig`, which skips Firebase and the AI model, so they run without
-credentials or GPU.
 
 ## Deployment (Render)
 
