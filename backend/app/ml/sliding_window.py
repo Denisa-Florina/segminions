@@ -5,7 +5,6 @@ Each patch prediction is weighted by a Gaussian that favours the patch centre, w
 the network has the most context, and the weighted logits are averaged.
 """
 
-import itertools
 import math
 from collections.abc import Callable
 
@@ -56,13 +55,14 @@ def predict_sliding_window(
     padded, crop = _pad_to_patch_size(image, patch_size)
     gaussian = gaussian_importance_map(patch_size)
 
-    windows = [
-        (slice(y, y + patch_size[0]), slice(x, x + patch_size[1]))
-        for y, x in itertools.product(
-            compute_steps(padded.shape[0], patch_size[0]),
-            compute_steps(padded.shape[1], patch_size[1]),
-        )
-    ]
+    ys = compute_steps(padded.shape[0], patch_size[0])
+    xs = compute_steps(padded.shape[1], patch_size[1])
+
+    windows = []
+    for y in ys:
+        for x in xs:
+            fereastra = (slice(y, y + patch_size[0]), slice(x, x + patch_size[1]))
+            windows.append(fereastra)
 
     logits_sum = None
     weight_sum = np.zeros(padded.shape, dtype=np.float32)
